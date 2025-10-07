@@ -107,20 +107,20 @@ def load_poi_data():
         poi_data = []
         for _, row in df.iterrows():
             poi = {
-                'name': row.get('name', ''),
-                'category_group_code': row.get('category_group_code', 'CE7'),
-                'category_name': row.get('category_name', ''),
-                'activity_id': row.get('activity_id', 0),
-                'activity_name': row.get('activity_name', ''),
+                'name': str(row.get('name', '')) if pd.notna(row.get('name')) else '',
+                'category_group_code': str(row.get('category_group_code', 'CE7')) if pd.notna(row.get('category_group_code')) else 'CE7',
+                'category_name': str(row.get('category_name', '')) if pd.notna(row.get('category_name')) else '',
+                'activity_id': int(row.get('activity_id', 0)) if pd.notna(row.get('activity_id')) else 0,
+                'activity_name': str(row.get('activity_name', '')) if pd.notna(row.get('activity_name')) else '',
                 'lng': float(row.get('lng', 127.4)) if pd.notna(row.get('lng')) else 127.4,
                 'lat': float(row.get('lat', 36.3)) if pd.notna(row.get('lat')) else 36.3,
                 'address': str(row.get('address', '')) if pd.notna(row.get('address')) else '',
-                'phone': row.get('phone', ''),
-                'place_url': row.get('place_url', ''),
-                'naver_rating': float(row.get('naver_rating', 0)) if pd.notna(row.get('naver_rating')) else 0,
-                'naver_review_visitor': float(row.get('naver_review_visitor', 0)) if pd.notna(row.get('naver_review_visitor')) else 0,
-                'naver_review_blog': float(row.get('naver_review_blog', 0)) if pd.notna(row.get('naver_review_blog')) else 0,
-                'naver_place_url': row.get('naver_place_url', '')
+                'phone': str(row.get('phone', '')) if pd.notna(row.get('phone')) else '',
+                'place_url': str(row.get('place_url', '')) if pd.notna(row.get('place_url')) else '',
+                'naver_rating': float(row.get('naver_rating', 0)) if pd.notna(row.get('naver_rating')) else 0.0,
+                'naver_review_visitor': float(row.get('naver_review_visitor', 0)) if pd.notna(row.get('naver_review_visitor')) else 0.0,
+                'naver_review_blog': float(row.get('naver_review_blog', 0)) if pd.notna(row.get('naver_review_blog')) else 0.0,
+                'naver_place_url': str(row.get('naver_place_url', '')) if pd.notna(row.get('naver_place_url')) else ''
             }
             poi_data.append(poi)
         
@@ -821,12 +821,26 @@ def generate_single_day_route(user_profile: Dict, poi_data: List[Dict], time_bud
 def generate_travel_itinerary(user_profile: Dict, poi_data: List[Dict]) -> Dict:
     """사용자 프로필 기반 여행 동선 생성"""
     
-    reset_global_visited_pois()
-    
-    if user_profile.get("travel_type") == "transit":
-        return generate_transit_itinerary(user_profile, poi_data)
-    else:
-        return generate_regular_itinerary(user_profile, poi_data)
+    try:
+        reset_global_visited_pois()
+        
+        # 기본값 설정
+        travel_type = user_profile.get("travel_type", "regular")
+        
+        if travel_type == "transit":
+            return generate_transit_itinerary(user_profile, poi_data)
+        else:
+            return generate_regular_itinerary(user_profile, poi_data)
+            
+    except Exception as e:
+        print(f"동선 생성 오류: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return {
+            "type": "오류 발생",
+            "error": f"동선 생성 중 오류가 발생했습니다: {str(e)}",
+            "route": []
+        }
 
 # Flask API 라우트
 @app.route('/')
@@ -843,13 +857,19 @@ def get_recommendation():
         data = request.json
         user_profile = data.get('user_profile', {})
         
+        print(f"받은 사용자 프로필: {user_profile}")  # 디버그 로그
+        
         # POI 데이터 로드
         poi_data = load_poi_data()
         if not poi_data:
             return jsonify({'error': 'POI 데이터를 불러올 수 없습니다.'}), 500
         
+        print(f"POI 데이터 로드 완료: {len(poi_data)}개")  # 디버그 로그
+        
         # 동선 생성
         recommendation = generate_travel_itinerary(user_profile, poi_data)
+        
+        print(f"추천 결과: {recommendation}")  # 디버그 로그
         
         return jsonify({
             'success': True,
@@ -857,6 +877,9 @@ def get_recommendation():
         })
         
     except Exception as e:
+        print(f"오류 발생: {str(e)}")  # 디버그 로그
+        import traceback
+        traceback.print_exc()  # 상세 오류 출력
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/test', methods=['GET'])
@@ -864,5 +887,7 @@ def test_api():
     return jsonify({'message': 'API 서버가 정상적으로 동작합니다!'})
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(debug=False, host='0.0.0.0', port=port)
+    port = int(os.environ.get('PORT', 5002))
+    print(f"\n🚀 대전 여행 추천 서버 시작!")
+    print(f"📱 접속: http://localhost:{port}")
+    app.run(debug=True, host='0.0.0.0', port=port)

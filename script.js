@@ -316,26 +316,39 @@ class TravelRecommendationApp {
     }
 
     generateUserProfile() {
+        console.log('사용자 답변:', this.answers);  // 디버그 로그
+        
         const profile = {
             travel_type: this.answers.travel_type === '1' ? 'transit' : 'regular',
             persona_percentages: this.calculatePersonaPercentages()
         };
 
         if (profile.travel_type === 'transit') {
-            profile.transit_district = ['중구', '서구', '유성구', '동구', '대덕구'][parseInt(this.answers.transit_district) - 1];
-            profile.available_time_hours = parseInt(this.answers.available_time_hours);
+            if (this.answers.transit_district) {
+                profile.transit_district = ['중구', '서구', '유성구', '동구', '대덕구'][parseInt(this.answers.transit_district) - 1];
+            }
+            if (this.answers.available_time_hours) {
+                profile.available_time_hours = parseInt(this.answers.available_time_hours);
+            }
         } else {
-            const durations = ['당일치기', '1박2일', '2박3일', '3박4일'];
-            profile.travel_duration = durations[parseInt(this.answers.travel_duration) - 1];
+            if (this.answers.travel_duration) {
+                const durations = ['당일치기', '1박2일', '2박3일', '3박4일'];
+                profile.travel_duration = durations[parseInt(this.answers.travel_duration) - 1];
+            }
         }
 
         // 교통 수단 및 페이스 설정
         const transportTypes = {'1': '도보형', '2': '대중교통형', '3': '자가용형'};
         const paceTypes = {'1': '빠른형', '2': '기본형', '3': '여유형'};
         
-        profile.transport_style = transportTypes[this.answers.transport_style];
-        profile.travel_pace = paceTypes[this.answers.travel_pace];
+        if (this.answers.transport_style) {
+            profile.transport_style = transportTypes[this.answers.transport_style];
+        }
+        if (this.answers.travel_pace) {
+            profile.travel_pace = paceTypes[this.answers.travel_pace];
+        }
 
+        console.log('생성된 프로필:', profile);  // 디버그 로그
         return profile;
     }
 
